@@ -18,21 +18,43 @@ jobs:
         with:
           fetch-depth: 0
       
+      - name: Git Semantic Version
+        uses: PaulHatch/semantic-version@v4.0.3
+        id: version
+        with:
+          # The prefix to use to identify tags
+          tag_prefix: "v"
+          # A string which, if present in a git commit, indicates that a change represents a
+          # major (breaking) change, supports regular expressions wrapped with '/'
+          major_pattern: "major"
+          # Same as above except indicating a minor change, supports regular expressions wrapped with '/'
+          minor_pattern: "feat:"
+          # A string to determine the format of the version output
+          format: "${major}.${minor}.${patch}-prerelease${increment}"
+      
       - name: DockerHub Login
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_ACCESS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          NEW_VERSION: ${{ steps.version.outputs.version }}
         run: |
           echo "Setting up DockerHub credentials"
           docker login -u $DOCKERHUB_USERNAME -p $DOCKERHUB_ACCESS_TOKEN
           echo "DockerHub login successful"
+          echo "New version: $NEW_VERSION"
       
       - name: Build Docker Image
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.version }}
         run: |
           echo "Building Docker image..."
+          docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/graphql-actions:$NEW_VERSION .
           docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/graphql-actions:latest .
 
       - name: Push Docker Image
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.version }}
         run: |
           echo "Pushing Docker image to DockerHub..."
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/graphql-actions:$NEW_VERSION
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/graphql-actions:latest
